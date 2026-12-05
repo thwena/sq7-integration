@@ -9,7 +9,10 @@ from __future__ import annotations
 import asyncio
 import logging
 import struct
+from datetime import datetime
+from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -20,33 +23,13 @@ INPUT_COUNT = 48
 MAX_FRAME_SIZE = 2 * 1024 * 1024
 
 
-def _mixpad_subscription_mask() -> bytes:
-    """Build the 8 KiB SQ state subscription observed from SQ MixPad.
-
-    The all-0xFF mask used by some protocol examples does not match the SQ7
-    MixPad 1.6 startup sequence. This sparse subscription mask is taken from
-    the successful SQ7/MixPad capture that returned the full parameter snapshot.
-    """
-    mask = bytearray(8192)
-    for start, end in (
-        (0, 160),
-        (224, 256),
-        (288, 320),
-        (352, 864),
-        (928, 1088),
-        (1120, 1344),
-        (1376, 1408),
-        (1440, 1472),
-        (1504, 1568),
-        (1664, 1696),
-        (1728, 1760),
-    ):
-        mask[start:end] = b"\xff" * (end - start)
-
-    # These two bytes are part of the SQ7's captured subscription structure.
-    mask[4616] = 0x42
-    mask[4632] = 0x42
-    return bytes(mask)
+_MIXING_STATION_SUBSCRIPTION = (
+    Path(__file__)
+    .with_name("mixingstation_subscription.bin")
+    .read_bytes()
+)
+if len(_MIXING_STATION_SUBSCRIPTION) != 8192:
+    raise RuntimeError("Invalid SQ subscription data")
 
 
 class _UdpSink(asyncio.DatagramProtocol):
@@ -117,6 +100,7 @@ async def async_open_and_read_inputs(
     host: str,
     port: int = SQ_CONTROL_PORT,
     timeout: float = 12.0,
+    timezone_name: str = "UTC",
 ) -> tuple[list[dict[str, Any]], asyncio.StreamReader, asyncio.StreamWriter, asyncio.DatagramTransport]:
     """Connect to the SQ, perform its handshake, and return live input labels.
 
@@ -140,18 +124,12 @@ async def async_open_and_read_inputs(
         )
 
         async with asyncio.timeout(timeout):
-            # Register the local UDP meter port, then follow the MixPad-compatible
-            # TCP handshake: meter response → ACK → version → state ACK → init
-            # state → type negotiation → full parameter subscription.
-            phase = "registering the UDP meter endpoint"
-            writer.write(_frame(0x00, struct.pack("<H", udp_port)))
-            await writer.drain()
-            phase = "waiting for the meter-port response (frame 0x00)"
-            await _read_subtype(reader, 0x00, timeout)
+            # Follow the startup sequence from the successful Mixing Station
+            # capture: ACK → version → type negotiation → UDP registration →
+            # initial scene blocks → state ACK → parameter subscription.
             phase = "sending the initial acknowledgement (frame 0x01)"
             writer.write(_frame(0x01))
             await writer.drain()
-
             phase = "waiting for mixer version (frame 0x02)"
             version_payload = await _read_subtype(reader, 0x02, timeout)
             if len(version_payload) >= 3:
@@ -159,51 +137,66 @@ async def async_open_and_read_inputs(
                 if len(version_payload) >= 6:
                     build = int.from_bytes(version_payload[4:6], "little")
                     mixer_firmware = f"{mixer_firmware} build {build}"
-            phase = "acknowledging initial state (frame 0x14)"
-            writer.write(_frame(0x14))
-            await writer.drain()
-
-            phase = "waiting for initial state (frame 0x15)"
-            await _read_subtype(reader, 0x15, timeout)
             phase = "requesting mixer type (frame 0x0b)"
             writer.write(_frame(0x0B, b"\x02\x00"))
             await writer.drain()
-
             phase = "waiting for mixer-type response (frame 0x0c)"
             await _read_subtype(reader, 0x0C, timeout)
-            phase = "requesting the parameter snapshot (frame 0x0a)"
-            writer.write(_frame(0x0A, _mixpad_subscription_mask()))
+
+            phase = "registering the UDP meter endpoint"
+            writer.write(_frame(0x00, struct.pack("<H", udp_port)))
+            await writer.drain()
+            phase = "waiting for the meter-port response (frame 0x00)"
+            await _read_subtype(reader, 0x00, timeout)
+
+            # Mixing Station receives two short scene-info blocks before it
+            # acknowledges state and subscribes to the parameter stream.
+            phase = "waiting for initial scene information (frame 0x08)"
+            await _read_subtype(reader, 0x08, timeout)
+            await _read_subtype(reader, 0x08, timeout)
+            await asyncio.sleep(0.2)
+
+            phase = "acknowledging initial state (frame 0x14)"
+            writer.write(_frame(0x14))
+            await writer.drain()
+            phase = "subscribing to SQ parameters (frame 0x0a)"
+            writer.write(_frame(0x0A, _MIXING_STATION_SUBSCRIPTION))
             await writer.drain()
 
-            # SQ MixPad sends these subscription frames in sequence.
-            for subtype in (0x0D, 0x11, 0x0F):
-                await asyncio.sleep(0.04)
-                writer.write(_frame(subtype))
-                await writer.drain()
+            await asyncio.sleep(0.002)
+            writer.write(_frame(0x03))
+            await writer.drain()
 
-            # Replay the initialization DSP reads observed in the successful MixPad
-            # capture. The first read requests scene information; the following
-            # reads initialize the mixer state and trigger the 0x04 ParamData dump
-            # that contains the channel names.
+            # These DSP reads, followed by the timestamp frame, precede the full
+            # 0x04 parameter snapshot in the successful Mixing Station capture.
             init_reads = (
-                bytes((0xF7, 0x02, 0x02, 0x20, 0xFF, 0xFF, 0xFF, 0xFF)),
-                bytes((0xF7, 0x04, 0x04, 0x25, 0xFF, 0xFF, 0xFF, 0xFF)),
-                bytes((0xF7, 0x04, 0x04, 0x27, 0xFF, 0xFF, 0xFF, 0xFF)),
-                bytes((0xF7, 0x04, 0x04, 0x29, 0xFF, 0xFF, 0xFF, 0xFF)),
-                bytes((0xF7, 0x1A, 0x1A, 0x26, 0x00, 0x00, 0x00, 0x00)),
-                bytes((0xF7, 0x1A, 0x1A, 0x20, 0x00, 0x00, 0x00, 0x00)),
+                bytes((0xF7, 0x02, 0x02, 0x20, 0x00, 0x00, 0x00, 0x00)),
+                bytes((0xF7, 0x04, 0x04, 0x27, 0x00, 0x00, 0x00, 0x00)),
+                bytes((0xF7, 0x04, 0x04, 0x29, 0x00, 0x00, 0x00, 0x00)),
+                bytes((0xF7, 0x04, 0x04, 0x25, 0x00, 0x00, 0x00, 0x00)),
+                bytes((0xF7, 0x02, 0x02, 0x24, 0x00, 0x00, 0x00, 0x00)),
                 bytes((0xF7, 0x1D, 0x1D, 0x20, 0x00, 0x00, 0x00, 0x00)),
                 bytes((0xF7, 0x1E, 0x1E, 0x20, 0x00, 0x00, 0x00, 0x00)),
-                bytes((0xF7, 0x02, 0x02, 0x24, 0x00, 0x00, 0x00, 0x00)),
             )
-            for read in init_reads:
-                await asyncio.sleep(0.1)
-                phase = "sending the MixPad initialization DSP reads"
+            for index, read in enumerate(init_reads):
+                await asyncio.sleep(0.002 if index < 2 else 0.04)
+                phase = "sending the Mixing Station initialization DSP reads"
                 writer.write(read)
                 await writer.drain()
 
+            current_time = datetime.now(ZoneInfo(timezone_name))
+            utc_offset = current_time.utcoffset()
+            offset_hours = int(utc_offset.total_seconds() / 3600) if utc_offset else 0
+            writer.write(
+                _frame(0x1A, struct.pack("<ii", int(current_time.timestamp()), offset_hours))
+            )
+            await writer.drain()
+
+            phase = "waiting for the initial state (frame 0x15)"
+            await _read_subtype(reader, 0x15, timeout)
+
             # The complete parameter dump contains the current input labels.
-            phase = "waiting for the parameter snapshot after MixPad initialization reads (frame 0x04)"
+            phase = "waiting for the parameter snapshot (frame 0x04)"
             async with asyncio.timeout(timeout):
                 while True:
                     subtype, payload = await _read_frame(reader)

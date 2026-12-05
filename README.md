@@ -5,7 +5,7 @@ A Home Assistant integration for an Allen & Heath SQ7. It reads live input-chann
 ## Features
 
 - Connects directly to the SQ; Mixing Station is not required.
-- Does not ask for an SQ username or password. In the studied SQ 1.6 protocol, SQ app passwords are checked inside the client app; the control and MIDI services do not perform a username/password login. This integration does not enforce SQ user roles, so restrict network access to the mixer. See [the protocol security research](https://blog.includesecurity.com/2025/10/production-security-not-that-kind/).
+- The supplied Mixing Station capture shows a successful control connection and channel-state snapshot, but no separate cleartext username/PIN request. This integration does not implement Mixing Station's app-side login or SQ user-role restrictions. Do not rely on SQ user roles to restrict this integration; limit network access to trusted devices.
 - Loads channel labels when connecting and reconnects automatically after the console/network drops.
 - A button and service explicitly refresh the channel list. A refresh waits for the current mixer snapshot before returning.
 - The `sq7.unmute_channel_by_name` action resolves an exact, case-insensitive input-channel label and sends an absolute MIDI unmute command.
@@ -33,4 +33,4 @@ The unmute action uses the latest successful snapshot; if it is older than 30 se
 
 ## Protocol attribution
 
-The live SQ protocol implementation is based on public interoperability research, including the MIT-licensed [allen-heath-sq-tools](https://github.com/hrueger/allen-heath-sq-tools) project.
+The live SQ protocol implementation is based on public interoperability research, including the MIT-licensed [allen-heath-sq-tools](https://github.com/hrueger/allen-heath-sq-tools) project. The startup sequence and subscription used for channel-name refresh follow a successful Mixing Station capture on an SQ7.

@@ -75,7 +75,8 @@ class Sq7Coordinator(DataUpdateCoordinator[dict[str, Any]]):
             await self._close_connection()
             try:
                 channels, reader, writer, udp_transport = await async_open_and_read_inputs(
-                    self.host
+                    self.host,
+                    timezone_name=self.hass.config.time_zone,
                 )
             except Exception as err:
                 self.online = False
