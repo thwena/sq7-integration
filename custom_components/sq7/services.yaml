@@ -10,7 +10,7 @@ refresh_channels:
           integration: sq7
 list_channels:
   name: List channels
-  description: Refresh the mixer channel list and return input numbers and labels.
+  description: Refresh the mixer and return recognized and unclassified named parameter slots.
   fields:
     device_id:
       name: Mixer

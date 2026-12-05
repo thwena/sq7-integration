@@ -37,7 +37,7 @@ To target a fixed strip instead, choose **SQ7: Mute channel by number** or **SQ7
 
 For an unmute sequence, add `button.press` for the integration's **Refresh channels** button before the **SQ7: Unmute channel by name** action. The unmute action also refreshes automatically when its cached channel list is older than 30 seconds.
 
-To inspect the names first, run **SQ7: List channels** in Developer Tools → Actions and choose the SQ7 device. It refreshes the mixer and returns each input number and label.
+To inspect names, run **SQ7: List channels** in Developer Tools → Actions and choose the SQ7 device. It refreshes the full parameter snapshot and returns recognized named slots plus raw B3 addresses for other named slots. The parser marks uncertain slot mappings instead of silently treating them as a known type.
 
 The action can also be added directly in automation YAML:
 

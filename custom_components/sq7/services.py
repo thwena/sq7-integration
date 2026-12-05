@@ -50,7 +50,13 @@ def async_setup_services(hass: HomeAssistant) -> None:
         await coordinator.async_refresh_channels()
         return {
             "channels": [
-                {"number": channel["number"], "name": channel["name"]}
+                {
+                    "type": channel["type"],
+                    "number": channel["number"],
+                    "name": channel["name"],
+                    "b3_address": f"0x{channel['b3_address']:02X}",
+                    "mapping_confirmed": channel["mapping_confirmed"],
+                }
                 for channel in coordinator.channels
             ]
         }

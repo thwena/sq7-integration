@@ -13,16 +13,17 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 
 from .const import DOMAIN, NAME_REFRESH_MAX_AGE_SECONDS, RECONNECT_DELAY_SECONDS
 from .protocol import (
-    async_open_and_read_inputs,
+    async_open_and_read_channels,
     async_set_channel_mute_by_number as send_channel_mute_by_number,
     async_set_input_mute,
+    parse_channel_names,
 )
 
 _LOGGER = logging.getLogger(__name__)
 
 
 class Sq7Coordinator(DataUpdateCoordinator[dict[str, Any]]):
-    """Keep an SQ connection alive, cache its input labels, and reconnect."""
+    """Keep an SQ connection alive, cache channel labels, and reconnect."""
 
     def __init__(
         self,
@@ -78,7 +79,7 @@ class Sq7Coordinator(DataUpdateCoordinator[dict[str, Any]]):
         async with self._lock:
             await self._close_connection()
             try:
-                channels, reader, writer, udp_transport = await async_open_and_read_inputs(
+                channels, reader, writer, udp_transport = await async_open_and_read_channels(
                     self.host,
                     timezone_name=self.hass.config.time_zone,
                 )
@@ -117,7 +118,7 @@ class Sq7Coordinator(DataUpdateCoordinator[dict[str, Any]]):
                 self._keepalive(writer, generation)
             )
             _LOGGER.info(
-                "Connected to %s and refreshed %d SQ input labels",
+                "Connected to %s and refreshed %d SQ named slots",
                 self.host,
                 len(channels),
             )
@@ -174,13 +175,7 @@ class Sq7Coordinator(DataUpdateCoordinator[dict[str, Any]]):
     @staticmethod
     def _parse_snapshot(payload: bytes) -> list[dict[str, Any]]:
         """Parse names from a full parameter-state frame."""
-        channels = []
-        for b3 in range(48):
-            offset = 884 + b3 * 336
-            raw = payload[offset : offset + 16]
-            name = raw.split(b"\x00", 1)[0].decode("ascii", errors="replace").strip()
-            channels.append({"number": b3 + 1, "name": name})
-        return channels
+        return parse_channel_names(payload)
 
     async def _keepalive(
         self,
@@ -274,7 +269,8 @@ class Sq7Coordinator(DataUpdateCoordinator[dict[str, Any]]):
         matches = [
             channel
             for channel in self.channels
-            if channel["name"].strip().casefold() == name.casefold()
+            if channel["type"] == "input"
+            and channel["name"].strip().casefold() == name.casefold()
         ]
         if not matches:
             raise HomeAssistantError(f"No SQ input channel named {name!r} was found")

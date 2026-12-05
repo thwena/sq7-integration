@@ -84,30 +84,64 @@ async def _read_subtype(
                 return payload
 
 
-def _parse_input_names(payload: bytes) -> list[dict[str, Any]]:
-    """Parse the 48 input labels from the initial parameter snapshot."""
+def parse_channel_names(payload: bytes) -> list[dict[str, Any]]:
+    """Parse known named slots and report other named snapshot slots by B3 address."""
     if len(payload) < PARAM_DATA_SIZE:
         raise ValueError(
             f"Incomplete SQ parameter snapshot: {len(payload)} of "
             f"{PARAM_DATA_SIZE} bytes"
         )
 
+    known_slots: dict[int, tuple[str, int, bool]] = {
+        **{index: ("input", index + 1, True) for index in range(48)},
+        **{0x30 + index: ("stereo_input", index + 1, True) for index in range(3)},
+        **{0x37 + index: ("dca_candidate", index + 1, False) for index in range(8)},
+        **{0x40 + index: ("fx_return", index + 1, True) for index in range(4)},
+        **{0x58 + index: ("mix_bus", index + 1, True) for index in range(12)},
+        0x68: ("lr", 1, True),
+    }
+
     channels = []
-    for b3 in range(INPUT_COUNT):
+    for b3 in range(128):
         offset = 884 + b3 * 336
         raw = payload[offset : offset + 16]
-        name = raw.split(b"\x00", 1)[0].decode("ascii", errors="replace").strip()
-        channels.append({"number": b3 + 1, "name": name})
+        raw_name = raw.split(b"\x00", 1)[0]
+        name = raw_name.decode("ascii", errors="replace").strip()
+        if not name or not name.isprintable():
+            if b3 < INPUT_COUNT:
+                channel_type, number, confirmed = known_slots[b3]
+                channels.append(
+                    {
+                        "type": channel_type,
+                        "number": number,
+                        "name": "",
+                        "b3_address": b3,
+                        "mapping_confirmed": confirmed,
+                    }
+                )
+            continue
+        channel_type, number, confirmed = known_slots.get(
+            b3, ("unknown", 0, False)
+        )
+        channels.append(
+            {
+                "type": channel_type,
+                "number": number or None,
+                "name": name,
+                "b3_address": b3,
+                "mapping_confirmed": confirmed,
+            }
+        )
     return channels
 
 
-async def async_open_and_read_inputs(
+async def async_open_and_read_channels(
     host: str,
     port: int = SQ_CONTROL_PORT,
     timeout: float = 12.0,
     timezone_name: str = "UTC",
 ) -> tuple[list[dict[str, Any]], asyncio.StreamReader, asyncio.StreamWriter, asyncio.DatagramTransport]:
-    """Connect to the SQ, perform its handshake, and return live input labels.
+    """Connect to the SQ, perform its handshake, and return named channel slots.
 
     The TCP connection is returned open so the caller can keep it alive and detect
     a mixer reboot. The caller owns and must close the TCP and UDP transports.
@@ -200,13 +234,13 @@ async def async_open_and_read_inputs(
             phase = "waiting for the initial state (frame 0x15)"
             await _read_subtype(reader, 0x15, timeout)
 
-            # The complete parameter dump contains the current input labels.
+            # The complete parameter dump contains names for mixer channel slots.
             phase = "waiting for the parameter snapshot (frame 0x04)"
             async with asyncio.timeout(timeout):
                 while True:
                     subtype, payload = await _read_frame(reader)
                     if subtype == 0x04 and len(payload) >= PARAM_DATA_SIZE:
-                        return _parse_input_names(payload), reader, writer, udp_transport
+                        return parse_channel_names(payload), reader, writer, udp_transport
     except BaseException as err:
         if writer is not None:
             writer.close()
