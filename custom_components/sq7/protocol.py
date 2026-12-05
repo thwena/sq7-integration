@@ -10,7 +10,6 @@ import asyncio
 import logging
 import struct
 from datetime import datetime
-from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -23,15 +22,8 @@ INPUT_COUNT = 48
 MAX_FRAME_SIZE = 2 * 1024 * 1024
 
 
-# Captured 8 KiB payload for the SQ parameter-subscription frame (0x0A).
-# This is mixer protocol data, not an executable or a credential file.
-_SQ_PARAMETER_SUBSCRIPTION = (
-    Path(__file__)
-    .with_name("sq_parameter_subscription.bin")
-    .read_bytes()
-)
-if len(_SQ_PARAMETER_SUBSCRIPTION) != 8192:
-    raise RuntimeError("Invalid SQ subscription data")
+# Request the full SQ parameter stream with the documented all-parameters mask.
+_SQ_PARAMETER_SUBSCRIPTION = bytes([0xFF]) * 8192
 
 
 class _UdpSink(asyncio.DatagramProtocol):

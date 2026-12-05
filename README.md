@@ -49,4 +49,4 @@ The unmute action uses the latest successful snapshot; if it is older than 30 se
 
 ## Protocol attribution
 
-The live SQ protocol implementation is based on public interoperability research, including the MIT-licensed [allen-heath-sq-tools](https://github.com/hrueger/allen-heath-sq-tools) project. The startup sequence and subscription used for channel-name refresh follow a successful Mixing Station capture on an SQ7.
+The live SQ protocol implementation is based on public interoperability research, including the MIT-licensed [allen-heath-sq-tools](https://github.com/hrueger/allen-heath-sq-tools) project. The connection startup sequence was compared with a successful Mixing Station capture on an SQ7. For parameter subscription, the integration generates the documented 8 KiB all-parameters mask in code; users do not need to provide a capture or binary file.
