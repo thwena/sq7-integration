@@ -4,7 +4,13 @@ from __future__ import annotations
 
 import voluptuous as vol
 
-from homeassistant.core import HomeAssistant, ServiceCall, callback
+from homeassistant.core import (
+    HomeAssistant,
+    ServiceCall,
+    ServiceResponse,
+    SupportsResponse,
+    callback,
+)
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
@@ -38,6 +44,16 @@ def async_setup_services(hass: HomeAssistant) -> None:
         coordinator = await get_coordinator(call)
         await coordinator.async_refresh_channels()
 
+    async def list_channels(call: ServiceCall) -> ServiceResponse:
+        coordinator = await get_coordinator(call)
+        await coordinator.async_refresh_channels()
+        return {
+            "channels": [
+                {"number": channel["number"], "name": channel["name"]}
+                for channel in coordinator.channels
+            ]
+        }
+
     async def unmute_channel_by_name(call: ServiceCall) -> None:
         coordinator = await get_coordinator(call)
         await coordinator.async_unmute_channel_by_name(call.data["channel_name"])
@@ -47,6 +63,13 @@ def async_setup_services(hass: HomeAssistant) -> None:
         "refresh_channels",
         refresh_channels,
         schema=vol.Schema({vol.Required("device_id"): cv.string}),
+    )
+    hass.services.async_register(
+        DOMAIN,
+        "list_channels",
+        list_channels,
+        schema=vol.Schema({vol.Required("device_id"): cv.string}),
+        supports_response=SupportsResponse.ONLY,
     )
     hass.services.async_register(
         DOMAIN,

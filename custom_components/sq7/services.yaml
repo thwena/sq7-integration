@@ -8,6 +8,16 @@ refresh_channels:
       selector:
         device:
           integration: sq7
+list_channels:
+  name: List channels
+  description: Refresh the mixer channel list and return input numbers and labels.
+  fields:
+    device_id:
+      name: Mixer
+      required: true
+      selector:
+        device:
+          integration: sq7
 unmute_channel_by_name:
   name: Unmute channel by name
   description: Refresh stale labels if needed, then unmute one uniquely named SQ input.

@@ -36,6 +36,16 @@
         }
       }
     },
+    "list_channels": {
+      "name": "List channels",
+      "description": "Refresh the mixer channel list and return input numbers and labels.",
+      "fields": {
+        "device_id": {
+          "name": "Mixer",
+          "description": "The SQ7 to query."
+        }
+      }
+    },
     "unmute_channel_by_name": {
       "name": "Unmute channel by name",
       "description": "Find an SQ input by its current label and unmute it.",
