@@ -102,6 +102,7 @@ async def async_open_and_read_inputs(
     udp_port = udp_transport.get_extra_info("sockname")[1]
     writer: asyncio.StreamWriter | None = None
     phase = "opening TCP control connection"
+    mixer_firmware: str | None = None
 
     try:
         reader, writer = await asyncio.wait_for(
@@ -123,7 +124,12 @@ async def async_open_and_read_inputs(
             await writer.drain()
 
             phase = "waiting for mixer version (frame 0x02)"
-            await _read_subtype(reader, 0x02, timeout)
+            version_payload = await _read_subtype(reader, 0x02, timeout)
+            if len(version_payload) >= 3:
+                mixer_firmware = f"{version_payload[1]}.{version_payload[2]}"
+                if len(version_payload) >= 6:
+                    build = int.from_bytes(version_payload[4:6], "little")
+                    mixer_firmware = f"{mixer_firmware} build {build}"
             phase = "acknowledging initial state (frame 0x14)"
             writer.write(_frame(0x14))
             await writer.drain()
@@ -162,8 +168,11 @@ async def async_open_and_read_inputs(
                 pass
         udp_transport.close()
         if isinstance(err, ConnectionResetError):
+            firmware_detail = (
+                f" (mixer firmware {mixer_firmware})" if mixer_firmware else ""
+            )
             raise ConnectionError(
-                f"SQ reset the connection while {phase}: {err}"
+                f"SQ reset the connection while {phase}{firmware_detail}: {err}"
             ) from err
         raise
 
