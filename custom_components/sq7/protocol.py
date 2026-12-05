@@ -20,6 +20,35 @@ INPUT_COUNT = 48
 MAX_FRAME_SIZE = 2 * 1024 * 1024
 
 
+def _mixpad_subscription_mask() -> bytes:
+    """Build the 8 KiB SQ state subscription observed from SQ MixPad.
+
+    The all-0xFF mask used by some protocol examples does not match the SQ7
+    MixPad 1.6 startup sequence. This sparse subscription mask is taken from
+    the successful SQ7/MixPad capture that returned the full parameter snapshot.
+    """
+    mask = bytearray(8192)
+    for start, end in (
+        (0, 160),
+        (224, 256),
+        (288, 320),
+        (352, 864),
+        (928, 1088),
+        (1120, 1344),
+        (1376, 1408),
+        (1440, 1472),
+        (1504, 1568),
+        (1664, 1696),
+        (1728, 1760),
+    ):
+        mask[start:end] = b"\xff" * (end - start)
+
+    # These two bytes are part of the SQ7's captured subscription structure.
+    mask[4616] = 0x42
+    mask[4632] = 0x42
+    return bytes(mask)
+
+
 class _UdpSink(asyncio.DatagramProtocol):
     """Receive and discard mixer meter datagrams used by the SQ handshake."""
 
@@ -143,7 +172,7 @@ async def async_open_and_read_inputs(
             phase = "waiting for mixer-type response (frame 0x0c)"
             await _read_subtype(reader, 0x0C, timeout)
             phase = "requesting the parameter snapshot (frame 0x0a)"
-            writer.write(_frame(0x0A, b"\xff" * 8192))
+            writer.write(_frame(0x0A, _mixpad_subscription_mask()))
             await writer.drain()
 
             # SQ MixPad sends these subscription frames in sequence.
