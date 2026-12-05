@@ -101,6 +101,7 @@ async def async_open_and_read_inputs(
     )
     udp_port = udp_transport.get_extra_info("sockname")[1]
     writer: asyncio.StreamWriter | None = None
+    phase = "opening TCP control connection"
 
     try:
         reader, writer = await asyncio.wait_for(
@@ -112,21 +113,30 @@ async def async_open_and_read_inputs(
             # Register the local UDP meter port, then follow the MixPad-compatible
             # TCP handshake: meter response → ACK → version → state ACK → init
             # state → type negotiation → full parameter subscription.
+            phase = "registering the UDP meter endpoint"
             writer.write(_frame(0x00, struct.pack("<H", udp_port)))
             await writer.drain()
+            phase = "waiting for the meter-port response (frame 0x00)"
             await _read_subtype(reader, 0x00, timeout)
+            phase = "sending the initial acknowledgement (frame 0x01)"
             writer.write(_frame(0x01))
             await writer.drain()
 
+            phase = "waiting for mixer version (frame 0x02)"
             await _read_subtype(reader, 0x02, timeout)
+            phase = "acknowledging initial state (frame 0x14)"
             writer.write(_frame(0x14))
             await writer.drain()
 
+            phase = "waiting for initial state (frame 0x15)"
             await _read_subtype(reader, 0x15, timeout)
+            phase = "requesting mixer type (frame 0x0b)"
             writer.write(_frame(0x0B, b"\x02\x00"))
             await writer.drain()
 
+            phase = "waiting for mixer-type response (frame 0x0c)"
             await _read_subtype(reader, 0x0C, timeout)
+            phase = "requesting the parameter snapshot (frame 0x0a)"
             writer.write(_frame(0x0A, b"\xff" * 8192))
             await writer.drain()
 
@@ -137,12 +147,13 @@ async def async_open_and_read_inputs(
                 await writer.drain()
 
             # The complete parameter dump contains the active input labels.
+            phase = "waiting for the parameter snapshot (frame 0x04)"
             async with asyncio.timeout(timeout):
                 while True:
                     subtype, payload = await _read_frame(reader)
                     if subtype == 0x04 and len(payload) >= PARAM_DATA_SIZE:
                         return _parse_input_names(payload), reader, writer, udp_transport
-    except BaseException:
+    except BaseException as err:
         if writer is not None:
             writer.close()
             try:
@@ -150,6 +161,10 @@ async def async_open_and_read_inputs(
             except (ConnectionError, OSError):
                 pass
         udp_transport.close()
+        if isinstance(err, ConnectionResetError):
+            raise ConnectionError(
+                f"SQ reset the connection while {phase}: {err}"
+            ) from err
         raise
 
 
