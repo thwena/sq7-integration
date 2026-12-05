@@ -20,6 +20,17 @@ SQ_MIDI_PORT = 51325
 PARAM_DATA_SIZE = 97376
 INPUT_COUNT = 48
 MAX_FRAME_SIZE = 2 * 1024 * 1024
+MUTE_CHANNEL_TYPES = {
+    "input": (0x00, 0x00, 48),
+    "group": (0x00, 0x30, 12),
+    "fx_return": (0x00, 0x3C, 8),
+    "lr": (0x00, 0x44, 1),
+    "aux": (0x00, 0x45, 12),
+    "fx_send": (0x00, 0x51, 4),
+    "matrix": (0x00, 0x55, 3),
+    "dca": (0x02, 0x00, 8),
+    "mute_group": (0x04, 0x00, 8),
+}
 
 
 # Request the full SQ parameter stream with the documented all-parameters mask.
@@ -223,8 +234,48 @@ async def async_set_input_mute(
     """Send an absolute MIDI NRPN mute-on or mute-off command for one SQ input."""
     if not 1 <= channel_number <= INPUT_COUNT:
         raise ValueError(f"Input channel must be between 1 and {INPUT_COUNT}")
+    await async_set_mute_parameter(
+        host, 0x00, channel_number - 1, midi_channel, muted
+    )
+
+
+async def async_set_channel_mute_by_number(
+    host: str,
+    channel_type: str,
+    channel_number: int,
+    midi_channel: int,
+    muted: bool,
+) -> None:
+    """Set a supported SQ channel's mute state by type and one-based number."""
+    try:
+        parameter_msb, first_parameter_lsb, maximum = MUTE_CHANNEL_TYPES[channel_type]
+    except KeyError as err:
+        raise ValueError(f"Unsupported SQ mute channel type: {channel_type}") from err
+    if not 1 <= channel_number <= maximum:
+        raise ValueError(
+            f"{channel_type} number must be between 1 and {maximum}"
+        )
+    await async_set_mute_parameter(
+        host,
+        parameter_msb,
+        first_parameter_lsb + channel_number - 1,
+        midi_channel,
+        muted,
+    )
+
+
+async def async_set_mute_parameter(
+    host: str,
+    parameter_msb: int,
+    parameter_lsb: int,
+    midi_channel: int,
+    muted: bool,
+) -> None:
+    """Send an absolute mute NRPN for the specified documented parameter."""
     if not 1 <= midi_channel <= 16:
         raise ValueError("MIDI channel must be between 1 and 16")
+    if not 0 <= parameter_msb <= 0x7F or not 0 <= parameter_lsb <= 0x7F:
+        raise ValueError("SQ mute parameter bytes must be between 0 and 127")
 
     reader, writer = await asyncio.wait_for(
         asyncio.open_connection(host, SQ_MIDI_PORT),
@@ -242,11 +293,10 @@ async def async_set_input_mute(
                 break
 
         status = 0xB0 | (midi_channel - 1)
-        parameter_lsb = channel_number - 1
         mute_value = 0x01 if muted else 0x00
         message = bytes(
             (
-                status, 0x63, 0x00,  # NRPN parameter MSB
+                status, 0x63, parameter_msb,  # NRPN parameter MSB
                 status, 0x62, parameter_lsb,  # NRPN parameter LSB
                 status, 0x06, 0x00,  # Data Entry MSB
                 status, 0x26, mute_value,  # Data Entry LSB: mute on/off

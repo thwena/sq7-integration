@@ -34,6 +34,92 @@ mute_channel_by_name:
       required: true
       selector:
         text:
+mute_channel_by_number:
+  name: Mute channel by number
+  description: Mute a channel by its type and one-based channel number.
+  fields:
+    device_id:
+      name: Mixer
+      required: true
+      selector:
+        device:
+          integration: sq7
+    channel_type:
+      name: Channel type
+      required: true
+      selector:
+        select:
+          options:
+            - label: Input
+              value: input
+            - label: Group
+              value: group
+            - label: FX return
+              value: fx_return
+            - label: Main LR
+              value: lr
+            - label: Aux
+              value: aux
+            - label: FX send
+              value: fx_send
+            - label: Matrix
+              value: matrix
+            - label: DCA
+              value: dca
+            - label: Mute group
+              value: mute_group
+    channel_number:
+      name: Channel number
+      description: One-based number; valid range depends on channel type.
+      required: true
+      selector:
+        number:
+          min: 1
+          max: 48
+          mode: box
+unmute_channel_by_number:
+  name: Unmute channel by number
+  description: Unmute a channel by its type and one-based channel number.
+  fields:
+    device_id:
+      name: Mixer
+      required: true
+      selector:
+        device:
+          integration: sq7
+    channel_type:
+      name: Channel type
+      required: true
+      selector:
+        select:
+          options:
+            - label: Input
+              value: input
+            - label: Group
+              value: group
+            - label: FX return
+              value: fx_return
+            - label: Main LR
+              value: lr
+            - label: Aux
+              value: aux
+            - label: FX send
+              value: fx_send
+            - label: Matrix
+              value: matrix
+            - label: DCA
+              value: dca
+            - label: Mute group
+              value: mute_group
+    channel_number:
+      name: Channel number
+      description: One-based number; valid range depends on channel type.
+      required: true
+      selector:
+        number:
+          min: 1
+          max: 48
+          mode: box
 unmute_channel_by_name:
   name: Unmute channel by name
   description: Refresh stale labels if needed, then unmute one uniquely named SQ input.

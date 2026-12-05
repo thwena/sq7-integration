@@ -11,7 +11,8 @@ A Home Assistant integration for an Allen & Heath SQ7. It reads live input-chann
 - Loads channel labels when connecting and reconnects automatically after the console/network drops.
 - A button and service explicitly refresh the channel list. A refresh waits for the current mixer snapshot before returning.
 - The `sq7.list_channels` action refreshes the mixer and returns input numbers and labels.
-- The `sq7.mute_channel_by_name` and `sq7.unmute_channel_by_name` actions resolve an exact, case-insensitive input-channel label and send an absolute MIDI mute command.
+- The `sq7.mute_channel_by_name` and `sq7.unmute_channel_by_name` actions resolve an exact, case-insensitive input-channel label and send an absolute MIDI mute command. Name discovery currently covers the 48 mono inputs.
+- Number-based mute and unmute actions let an automation target a channel type and one-based number directly. Supported types are inputs, groups, FX returns, LR, auxes, FX sends, matrices, DCAs, and mute groups.
 - A missing or duplicate label, failed refresh, or offline console stops the action without sending the unmute command.
 
 ## Install
@@ -32,6 +33,8 @@ Channel-name discovery uses a community reverse-engineered protocol. The MIDI mu
 
 In Home Assistant, open **Settings → Automations & scenes**, create or edit an automation, and choose **Add action**. Search for **SQ7: Mute channel by name** or **SQ7: Unmute channel by name**, then select the mixer and enter the channel label. Those actions are available in the automation editor; Developer Tools → Actions is only for manually testing them.
 
+To target a fixed strip instead, choose **SQ7: Mute channel by number** or **SQ7: Unmute channel by number**, then select the channel type and enter its number. The number is one-based within that type; for example, DCA 2 is type **DCA**, number **2**. The available direct-number types follow the SQ MIDI mute table.
+
 For an unmute sequence, add `button.press` for the integration's **Refresh channels** button before the **SQ7: Unmute channel by name** action. The unmute action also refreshes automatically when its cached channel list is older than 30 seconds.
 
 To inspect the names first, run **SQ7: List channels** in Developer Tools → Actions and choose the SQ7 device. It refreshes the mixer and returns each input number and label.
@@ -43,6 +46,14 @@ action: sq7.unmute_channel_by_name
 data:
   device_id: YOUR_SQ7_DEVICE_ID
   channel_name: Pastor Mic
+```
+
+```yaml
+action: sq7.mute_channel_by_number
+data:
+  device_id: YOUR_SQ7_DEVICE_ID
+  channel_type: dca
+  channel_number: 2
 ```
 
 The unmute action uses the latest successful snapshot; if it is older than 30 seconds, it refreshes automatically. Names are trimmed and compared case-insensitively. Duplicate matches are treated as ambiguous and fail safely.

@@ -60,6 +60,42 @@
         }
       }
     },
+    "mute_channel_by_number": {
+      "name": "Mute channel by number",
+      "description": "Mute a channel by its type and one-based number.",
+      "fields": {
+        "device_id": {
+          "name": "Mixer",
+          "description": "The SQ7 to control."
+        },
+        "channel_type": {
+          "name": "Channel type",
+          "description": "Select the kind of SQ channel."
+        },
+        "channel_number": {
+          "name": "Channel number",
+          "description": "One-based channel number; valid range depends on channel type."
+        }
+      }
+    },
+    "unmute_channel_by_number": {
+      "name": "Unmute channel by number",
+      "description": "Unmute a channel by its type and one-based number.",
+      "fields": {
+        "device_id": {
+          "name": "Mixer",
+          "description": "The SQ7 to control."
+        },
+        "channel_type": {
+          "name": "Channel type",
+          "description": "Select the kind of SQ channel."
+        },
+        "channel_number": {
+          "name": "Channel number",
+          "description": "One-based channel number; valid range depends on channel type."
+        }
+      }
+    },
     "unmute_channel_by_name": {
       "name": "Unmute channel by name",
       "description": "Find an SQ input by its current label and unmute it.",

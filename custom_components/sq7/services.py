@@ -17,6 +17,7 @@ from homeassistant.helpers import device_registry as dr
 
 from .const import DOMAIN
 from .coordinator import Sq7Coordinator
+from .protocol import MUTE_CHANNEL_TYPES
 
 
 @callback
@@ -62,6 +63,18 @@ def async_setup_services(hass: HomeAssistant) -> None:
         coordinator = await get_coordinator(call)
         await coordinator.async_mute_channel_by_name(call.data["channel_name"])
 
+    async def unmute_channel_by_number(call: ServiceCall) -> None:
+        coordinator = await get_coordinator(call)
+        await coordinator.async_set_channel_mute_by_number(
+            call.data["channel_type"], call.data["channel_number"], muted=False
+        )
+
+    async def mute_channel_by_number(call: ServiceCall) -> None:
+        coordinator = await get_coordinator(call)
+        await coordinator.async_set_channel_mute_by_number(
+            call.data["channel_type"], call.data["channel_number"], muted=True
+        )
+
     hass.services.async_register(
         DOMAIN,
         "refresh_channels",
@@ -83,6 +96,30 @@ def async_setup_services(hass: HomeAssistant) -> None:
             {
                 vol.Required("device_id"): cv.string,
                 vol.Required("channel_name"): cv.string,
+            }
+        ),
+    )
+    hass.services.async_register(
+        DOMAIN,
+        "mute_channel_by_number",
+        mute_channel_by_number,
+        schema=vol.Schema(
+            {
+                vol.Required("device_id"): cv.string,
+                vol.Required("channel_type"): vol.In(tuple(MUTE_CHANNEL_TYPES)),
+                vol.Required("channel_number"): cv.positive_int,
+            }
+        ),
+    )
+    hass.services.async_register(
+        DOMAIN,
+        "unmute_channel_by_number",
+        unmute_channel_by_number,
+        schema=vol.Schema(
+            {
+                vol.Required("device_id"): cv.string,
+                vol.Required("channel_type"): vol.In(tuple(MUTE_CHANNEL_TYPES)),
+                vol.Required("channel_number"): cv.positive_int,
             }
         ),
     )

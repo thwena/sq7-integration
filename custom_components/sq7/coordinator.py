@@ -12,7 +12,11 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .const import DOMAIN, NAME_REFRESH_MAX_AGE_SECONDS, RECONNECT_DELAY_SECONDS
-from .protocol import async_open_and_read_inputs, async_set_input_mute
+from .protocol import (
+    async_open_and_read_inputs,
+    async_set_channel_mute_by_number as send_channel_mute_by_number,
+    async_set_input_mute,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -229,6 +233,27 @@ class Sq7Coordinator(DataUpdateCoordinator[dict[str, Any]]):
     async def async_mute_channel_by_name(self, requested_name: str) -> None:
         """Resolve one exact label and send MIDI mute."""
         await self.async_set_channel_mute_by_name(requested_name, muted=True)
+
+    async def async_set_channel_mute_by_number(
+        self, channel_type: str, channel_number: int, *, muted: bool
+    ) -> None:
+        """Set mute by explicit channel type and one-based channel number."""
+        action = "mute" if muted else "unmute"
+        try:
+            await send_channel_mute_by_number(
+                self.host,
+                channel_type,
+                channel_number,
+                self.midi_channel,
+                muted,
+            )
+        except Exception as err:
+            raise HomeAssistantError(
+                f"Could not {action} SQ {channel_type} {channel_number}: {err}"
+            ) from err
+        _LOGGER.info(
+            "Set SQ %s %d mute to %s", channel_type, channel_number, muted
+        )
 
     async def async_set_channel_mute_by_name(
         self, requested_name: str, *, muted: bool
