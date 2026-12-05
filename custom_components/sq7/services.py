@@ -1,0 +1,61 @@
+"""Home Assistant actions for SQ7 controls."""
+
+from __future__ import annotations
+
+import voluptuous as vol
+
+from homeassistant.core import HomeAssistant, ServiceCall, callback
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import device_registry as dr
+
+from .const import DOMAIN
+from .coordinator import Sq7Coordinator
+
+
+@callback
+def async_setup_services(hass: HomeAssistant) -> None:
+    """Register SQ7 actions during integration setup."""
+
+    async def get_coordinator(call: ServiceCall) -> Sq7Coordinator:
+        device = dr.async_get(hass).async_get(call.data["device_id"])
+        if device is None:
+            raise HomeAssistantError("The selected SQ device is not registered")
+        entry_id = next(
+            (
+                identifier
+                for domain, identifier in device.identifiers
+                if domain == DOMAIN
+            ),
+            None,
+        )
+        coordinator = hass.data.get(DOMAIN, {}).get(entry_id)
+        if coordinator is None:
+            raise HomeAssistantError("The selected SQ integration is not loaded")
+        return coordinator
+
+    async def refresh_channels(call: ServiceCall) -> None:
+        coordinator = await get_coordinator(call)
+        await coordinator.async_refresh_channels()
+
+    async def unmute_channel_by_name(call: ServiceCall) -> None:
+        coordinator = await get_coordinator(call)
+        await coordinator.async_unmute_channel_by_name(call.data["channel_name"])
+
+    hass.services.async_register(
+        DOMAIN,
+        "refresh_channels",
+        refresh_channels,
+        schema=vol.Schema({vol.Required("device_id"): cv.string}),
+    )
+    hass.services.async_register(
+        DOMAIN,
+        "unmute_channel_by_name",
+        unmute_channel_by_name,
+        schema=vol.Schema(
+            {
+                vol.Required("device_id"): cv.string,
+                vol.Required("channel_name"): cv.string,
+            }
+        ),
+    )
