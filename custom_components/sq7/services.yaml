@@ -18,6 +18,22 @@ list_channels:
       selector:
         device:
           integration: sq7
+mute_channel_by_name:
+  name: Mute channel by name
+  description: Find an SQ input by its current label and mute it.
+  fields:
+    device_id:
+      name: Mixer
+      required: true
+      selector:
+        device:
+          integration: sq7
+    channel_name:
+      name: Channel name
+      description: Exact label shown on the SQ input channel.
+      required: true
+      selector:
+        text:
 unmute_channel_by_name:
   name: Unmute channel by name
   description: Refresh stale labels if needed, then unmute one uniquely named SQ input.

@@ -58,6 +58,10 @@ def async_setup_services(hass: HomeAssistant) -> None:
         coordinator = await get_coordinator(call)
         await coordinator.async_unmute_channel_by_name(call.data["channel_name"])
 
+    async def mute_channel_by_name(call: ServiceCall) -> None:
+        coordinator = await get_coordinator(call)
+        await coordinator.async_mute_channel_by_name(call.data["channel_name"])
+
     hass.services.async_register(
         DOMAIN,
         "refresh_channels",
@@ -70,6 +74,17 @@ def async_setup_services(hass: HomeAssistant) -> None:
         list_channels,
         schema=vol.Schema({vol.Required("device_id"): cv.string}),
         supports_response=SupportsResponse.ONLY,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        "mute_channel_by_name",
+        mute_channel_by_name,
+        schema=vol.Schema(
+            {
+                vol.Required("device_id"): cv.string,
+                vol.Required("channel_name"): cv.string,
+            }
+        ),
     )
     hass.services.async_register(
         DOMAIN,

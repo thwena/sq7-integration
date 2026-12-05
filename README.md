@@ -11,7 +11,7 @@ A Home Assistant integration for an Allen & Heath SQ7. It reads live input-chann
 - Loads channel labels when connecting and reconnects automatically after the console/network drops.
 - A button and service explicitly refresh the channel list. A refresh waits for the current mixer snapshot before returning.
 - The `sq7.list_channels` action refreshes the mixer and returns input numbers and labels.
-- The `sq7.unmute_channel_by_name` action resolves an exact, case-insensitive input-channel label and sends an absolute MIDI unmute command.
+- The `sq7.mute_channel_by_name` and `sq7.unmute_channel_by_name` actions resolve an exact, case-insensitive input-channel label and send an absolute MIDI mute command.
 - A missing or duplicate label, failed refresh, or offline console stops the action without sending the unmute command.
 
 ## Install
@@ -33,6 +33,8 @@ Channel-name discovery uses a community reverse-engineered protocol. The MIDI mu
 Call `button.press` on the integration's **Refresh channels** button, then call `sq7.unmute_channel_by_name` targeting the integration device and providing the channel's label.
 
 To run it manually, open **Developer Tools → Actions**, select **SQ7: Unmute channel by name**, choose the SQ7 device, and enter the channel label. The device page only shows the refresh button; unmute is an action because it needs a channel-name input each time.
+
+For mute, select **SQ7: Mute channel by name** and enter the same mixer and channel label.
 
 To see what labels the integration reads, run **SQ7: List channels** in Developer Tools → Actions and choose the SQ7 device. It refreshes the mixer and returns each input number and label.
 

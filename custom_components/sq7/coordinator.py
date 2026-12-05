@@ -12,7 +12,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .const import DOMAIN, NAME_REFRESH_MAX_AGE_SECONDS, RECONNECT_DELAY_SECONDS
-from .protocol import async_open_and_read_inputs, async_unmute_input
+from .protocol import async_open_and_read_inputs, async_set_input_mute
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -223,7 +223,17 @@ class Sq7Coordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.online = False
 
     async def async_unmute_channel_by_name(self, requested_name: str) -> None:
-        """Refresh if needed, resolve one exact label, then send MIDI unmute."""
+        """Resolve one exact label and send MIDI unmute."""
+        await self.async_set_channel_mute_by_name(requested_name, muted=False)
+
+    async def async_mute_channel_by_name(self, requested_name: str) -> None:
+        """Resolve one exact label and send MIDI mute."""
+        await self.async_set_channel_mute_by_name(requested_name, muted=True)
+
+    async def async_set_channel_mute_by_name(
+        self, requested_name: str, *, muted: bool
+    ) -> None:
+        """Refresh if needed, resolve one exact label, then set its mute state."""
         name = requested_name.strip()
         if not name:
             raise HomeAssistantError("A channel name is required")
@@ -250,13 +260,16 @@ class Sq7Coordinator(DataUpdateCoordinator[dict[str, Any]]):
             )
 
         channel_number = matches[0]["number"]
+        action = "mute" if muted else "unmute"
         try:
-            await async_unmute_input(self.host, channel_number, self.midi_channel)
+            await async_set_input_mute(
+                self.host, channel_number, self.midi_channel, muted
+            )
         except Exception as err:
             raise HomeAssistantError(
-                f"Could not unmute SQ input {channel_number} ({name}): {err}"
+                f"Could not {action} SQ input {channel_number} ({name}): {err}"
             ) from err
-        _LOGGER.info("Unmuted SQ input %d by label %r", channel_number, name)
+        _LOGGER.info("Set SQ input %d (%r) mute to %s", channel_number, name, muted)
 
     async def async_shutdown(self) -> None:
         """Stop background tasks and close network transports."""

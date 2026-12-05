@@ -46,6 +46,20 @@
         }
       }
     },
+    "mute_channel_by_name": {
+      "name": "Mute channel by name",
+      "description": "Find an SQ input by its current label and mute it.",
+      "fields": {
+        "device_id": {
+          "name": "Mixer",
+          "description": "The SQ7 to control."
+        },
+        "channel_name": {
+          "name": "Channel name",
+          "description": "Exact label shown on the SQ input channel."
+        }
+      }
+    },
     "unmute_channel_by_name": {
       "name": "Unmute channel by name",
       "description": "Find an SQ input by its current label and unmute it.",

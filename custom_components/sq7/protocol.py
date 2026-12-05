@@ -222,12 +222,13 @@ async def async_open_and_read_inputs(
         raise
 
 
-async def async_unmute_input(
+async def async_set_input_mute(
     host: str,
     channel_number: int,
     midi_channel: int,
+    muted: bool,
 ) -> None:
-    """Send an absolute MIDI NRPN mute-off command for one SQ input."""
+    """Send an absolute MIDI NRPN mute-on or mute-off command for one SQ input."""
     if not 1 <= channel_number <= INPUT_COUNT:
         raise ValueError(f"Input channel must be between 1 and {INPUT_COUNT}")
     if not 1 <= midi_channel <= 16:
@@ -250,12 +251,13 @@ async def async_unmute_input(
 
         status = 0xB0 | (midi_channel - 1)
         parameter_lsb = channel_number - 1
+        mute_value = 0x01 if muted else 0x00
         message = bytes(
             (
                 status, 0x63, 0x00,  # NRPN parameter MSB
                 status, 0x62, parameter_lsb,  # NRPN parameter LSB
                 status, 0x06, 0x00,  # Data Entry MSB
-                status, 0x26, 0x00,  # Data Entry LSB: mute off
+                status, 0x26, mute_value,  # Data Entry LSB: mute on/off
             )
         )
         writer.write(message)
