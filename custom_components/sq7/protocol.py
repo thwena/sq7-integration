@@ -9,7 +9,6 @@ from __future__ import annotations
 import asyncio
 import logging
 import struct
-from collections.abc import Callable
 from typing import Any
 
 _LOGGER = logging.getLogger(__name__)
@@ -143,7 +142,7 @@ async def async_open_and_read_inputs(
                     subtype, payload = await _read_frame(reader)
                     if subtype == 0x04 and len(payload) >= PARAM_DATA_SIZE:
                         return _parse_input_names(payload), reader, writer, udp_transport
-    except Exception:
+    except BaseException:
         if writer is not None:
             writer.close()
             try:

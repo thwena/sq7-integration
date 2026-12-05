@@ -20,6 +20,7 @@ Allow Home Assistant to connect to:
 
 - TCP 51326 for reading current channel names through the SQ's live control protocol.
 - TCP 51325 for MIDI-over-TCP mute control.
+- The SQ control handshake also negotiates an ephemeral UDP meter port; permit the mixer to send UDP to Home Assistant on that port.
 
 Channel-name discovery uses a community reverse-engineered protocol. The MIDI mute command follows Allen & Heath's published SQ MIDI protocol. This project is independent and is not affiliated with Allen & Heath.
 
