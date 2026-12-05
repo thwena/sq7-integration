@@ -152,15 +152,29 @@ async def async_open_and_read_inputs(
                 writer.write(_frame(subtype))
                 await writer.drain()
 
-            # MixPad explicitly requests a full state dump after its subscriptions.
-            # Without this DSP read, the SQ does not send the large ParamData frame.
-            await asyncio.sleep(0.04)
-            phase = "requesting the full parameter snapshot (DSP frame F7 02 02 20)"
-            writer.write(bytes((0xF7, 0x02, 0x02, 0x20, 0xFF, 0xFF, 0xFF, 0xFF)))
-            await writer.drain()
+            # Replay the initialization DSP reads observed in the successful MixPad
+            # capture. The first read requests scene information; the following
+            # reads initialize the mixer state and trigger the 0x04 ParamData dump
+            # that contains the channel names.
+            init_reads = (
+                bytes((0xF7, 0x02, 0x02, 0x20, 0xFF, 0xFF, 0xFF, 0xFF)),
+                bytes((0xF7, 0x04, 0x04, 0x25, 0xFF, 0xFF, 0xFF, 0xFF)),
+                bytes((0xF7, 0x04, 0x04, 0x27, 0xFF, 0xFF, 0xFF, 0xFF)),
+                bytes((0xF7, 0x04, 0x04, 0x29, 0xFF, 0xFF, 0xFF, 0xFF)),
+                bytes((0xF7, 0x1A, 0x1A, 0x26, 0x00, 0x00, 0x00, 0x00)),
+                bytes((0xF7, 0x1A, 0x1A, 0x20, 0x00, 0x00, 0x00, 0x00)),
+                bytes((0xF7, 0x1D, 0x1D, 0x20, 0x00, 0x00, 0x00, 0x00)),
+                bytes((0xF7, 0x1E, 0x1E, 0x20, 0x00, 0x00, 0x00, 0x00)),
+                bytes((0xF7, 0x02, 0x02, 0x24, 0x00, 0x00, 0x00, 0x00)),
+            )
+            for read in init_reads:
+                await asyncio.sleep(0.1)
+                phase = "sending the MixPad initialization DSP reads"
+                writer.write(read)
+                await writer.drain()
 
-            # The complete parameter dump contains the active input labels.
-            phase = "waiting for the parameter snapshot after sending the full-state DSP request (frame 0x04)"
+            # The complete parameter dump contains the current input labels.
+            phase = "waiting for the parameter snapshot after MixPad initialization reads (frame 0x04)"
             async with asyncio.timeout(timeout):
                 while True:
                     subtype, payload = await _read_frame(reader)
