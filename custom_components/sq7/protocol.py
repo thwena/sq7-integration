@@ -160,7 +160,7 @@ async def async_open_and_read_inputs(
             await writer.drain()
 
             # The complete parameter dump contains the active input labels.
-            phase = "waiting for the parameter snapshot (frame 0x04)"
+            phase = "waiting for the parameter snapshot after sending the full-state DSP request (frame 0x04)"
             async with asyncio.timeout(timeout):
                 while True:
                     subtype, payload = await _read_frame(reader)
