@@ -30,13 +30,11 @@ Channel-name discovery uses a community reverse-engineered protocol. The MIDI mu
 
 ## Automation order
 
-Call `button.press` on the integration's **Refresh channels** button, then call `sq7.unmute_channel_by_name` targeting the integration device and providing the channel's label.
+In Home Assistant, open **Settings → Automations & scenes**, create or edit an automation, and choose **Add action**. Search for **SQ7: Mute channel by name** or **SQ7: Unmute channel by name**, then select the mixer and enter the channel label. Those actions are available in the automation editor; Developer Tools → Actions is only for manually testing them.
 
-To run it manually, open **Developer Tools → Actions**, select **SQ7: Unmute channel by name**, choose the SQ7 device, and enter the channel label. The device page only shows the refresh button; unmute is an action because it needs a channel-name input each time.
+For an unmute sequence, add `button.press` for the integration's **Refresh channels** button before the **SQ7: Unmute channel by name** action. The unmute action also refreshes automatically when its cached channel list is older than 30 seconds.
 
-For mute, select **SQ7: Mute channel by name** and enter the same mixer and channel label.
-
-To see what labels the integration reads, run **SQ7: List channels** in Developer Tools → Actions and choose the SQ7 device. It refreshes the mixer and returns each input number and label.
+To inspect the names first, run **SQ7: List channels** in Developer Tools → Actions and choose the SQ7 device. It refreshes the mixer and returns each input number and label.
 
 The action can also be added directly in automation YAML:
 
