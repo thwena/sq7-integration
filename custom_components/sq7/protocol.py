@@ -23,12 +23,14 @@ INPUT_COUNT = 48
 MAX_FRAME_SIZE = 2 * 1024 * 1024
 
 
-_MIXING_STATION_SUBSCRIPTION = (
+# Captured 8 KiB payload for the SQ parameter-subscription frame (0x0A).
+# This is mixer protocol data, not an executable or a credential file.
+_SQ_PARAMETER_SUBSCRIPTION = (
     Path(__file__)
-    .with_name("mixingstation_subscription.bin")
+    .with_name("sq_parameter_subscription.bin")
     .read_bytes()
 )
-if len(_MIXING_STATION_SUBSCRIPTION) != 8192:
+if len(_SQ_PARAMETER_SUBSCRIPTION) != 8192:
     raise RuntimeError("Invalid SQ subscription data")
 
 
@@ -160,7 +162,7 @@ async def async_open_and_read_inputs(
             writer.write(_frame(0x14))
             await writer.drain()
             phase = "subscribing to SQ parameters (frame 0x0a)"
-            writer.write(_frame(0x0A, _MIXING_STATION_SUBSCRIPTION))
+            writer.write(_frame(0x0A, _SQ_PARAMETER_SUBSCRIPTION))
             await writer.drain()
 
             await asyncio.sleep(0.002)
