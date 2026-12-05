@@ -156,7 +156,7 @@ async def async_open_and_read_inputs(
             # Without this DSP read, the SQ does not send the large ParamData frame.
             await asyncio.sleep(0.04)
             phase = "requesting the full parameter snapshot (DSP frame F7 02 02 20)"
-            writer.write(b"\\xF7\\x02\\x02\\x20\\xFF\\xFF\\xFF\\xFF")
+            writer.write(bytes((0xF7, 0x02, 0x02, 0x20, 0xFF, 0xFF, 0xFF, 0xFF)))
             await writer.drain()
 
             # The complete parameter dump contains the active input labels.
