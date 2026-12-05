@@ -1,0 +1,26 @@
+refresh_channels:
+  name: Refresh channels
+  description: Reconnect to the SQ and read its current input-channel labels.
+  fields:
+    device_id:
+      name: Mixer
+      required: true
+      selector:
+        device:
+          integration: sq7
+unmute_channel_by_name:
+  name: Unmute channel by name
+  description: Refresh stale labels if needed, then unmute one uniquely named SQ input.
+  fields:
+    device_id:
+      name: Mixer
+      required: true
+      selector:
+        device:
+          integration: sq7
+    channel_name:
+      name: Channel name
+      description: Exact label shown on the SQ input channel.
+      required: true
+      selector:
+        text:
