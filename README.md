@@ -1,5 +1,7 @@
 # SQ7 Home Assistant Integration
 
+> **Development status: Not currently working.** Channel refresh is still failing in testing. This integration is not ready for use until the SQ7 connection and channel-name refresh are confirmed to work.
+
 A Home Assistant integration for an Allen & Heath SQ7. It reads live input-channel names from the mixer, provides a **Refresh channels** button, and exposes a name-based unmute action.
 
 ## Features
