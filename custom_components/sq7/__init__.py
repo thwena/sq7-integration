@@ -16,8 +16,11 @@ from .coordinator import Sq7Coordinator
 PLATFORMS = (Platform.BUTTON,)
 
 
-async def async_setup(hass: HomeAssistant, config: dict) -> bool:
-    """Register integration-wide automation actions."""
+def _async_register_services(hass: HomeAssistant) -> None:
+    """Register integration-wide automation actions once an entry is loaded."""
+    if hass.services.has_service(DOMAIN, "refresh_channels"):
+        return
+
     hass.data.setdefault(DOMAIN, {})
 
     async def get_coordinator(call: ServiceCall) -> Sq7Coordinator:
@@ -62,11 +65,9 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
             }
         ),
     )
-    return True
-
-
 async def async_setup_entry(hass: HomeAssistant, entry) -> bool:
     """Set up an SQ7 entry."""
+    _async_register_services(hass)
     coordinator = Sq7Coordinator(
         hass,
         entry.entry_id,
@@ -92,4 +93,7 @@ async def async_unload_entry(hass: HomeAssistant, entry) -> bool:
     if unload_ok:
         coordinator: Sq7Coordinator = hass.data[DOMAIN].pop(entry.entry_id)
         await coordinator.async_shutdown()
+        if not hass.data[DOMAIN]:
+            hass.services.async_remove(DOMAIN, "refresh_channels")
+            hass.services.async_remove(DOMAIN, "unmute_channel_by_name")
     return unload_ok

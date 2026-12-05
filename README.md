@@ -31,6 +31,8 @@ Channel-name discovery uses a community reverse-engineered protocol. The MIDI mu
 
 Call `button.press` on the integration's **Refresh channels** button, then call `sq7.unmute_channel_by_name` targeting the integration device and providing the channel's label.
 
+To run it manually, open **Developer Tools → Actions**, select **SQ7: Unmute channel by name**, choose the SQ7 device, and enter the channel label. The device page only shows the refresh button; unmute is an action because it needs a channel-name input each time.
+
 The unmute action uses the latest successful snapshot; if it is older than 30 seconds, it refreshes automatically. Names are trimmed and compared case-insensitively. Duplicate matches are treated as ambiguous and fail safely.
 
 ## Protocol attribution
