@@ -106,7 +106,13 @@ def parse_channel_names(payload: bytes) -> list[dict[str, Any]]:
         offset = 884 + b3 * 336
         raw = payload[offset : offset + 16]
         raw_name = raw.split(b"\x00", 1)[0]
-        name = raw_name.decode("ascii", errors="replace").strip()
+        # Unused snapshot slots can contain binary bytes. Replacement decoding
+        # turns those into printable � characters, which look like channel
+        # names and leak into the list (for example the tail slot at 0x7F).
+        try:
+            name = raw_name.decode("ascii").strip()
+        except UnicodeDecodeError:
+            continue
         if not name or not name.isprintable():
             if b3 < INPUT_COUNT:
                 channel_type, number, confirmed = known_slots[b3]
